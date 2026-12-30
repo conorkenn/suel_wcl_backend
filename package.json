@@ -1,21 +1,31 @@
 {
-  "name": "wcl-backend",
+  "name": "wcl-dashboard",
   "version": "1.0.0",
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "concurrently -k \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch src/index.ts",
+    "dev:web": "vite web --config web/vite.config.ts --host 127.0.0.1",
+    "build": "tsc --project web/tsconfig.json && vite build web --config web/vite.config.ts",
     "start": "tsx src/index.ts",
     "test": "tsx --test src/routes/encounters.test.ts src/routes/characters.test.ts src/routes/comparisons.test.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
-    "express": "^4.21.0"
+    "express": "^4.21.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
     "@types/node": "^22.7.4",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
     "tsx": "^4.19.1",
-    "typescript": "^5.6.2"
+    "typescript": "^5.6.2",
+    "vite": "^8.4.6"
   }
 }

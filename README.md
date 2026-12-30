@@ -1,10 +1,12 @@
-# Warcraft Logs Backend
+# Warcraft Logs Dashboard
 
-Simple Express + TypeScript backend for the Warcraft Logs v2 GraphQL API (public data via client credentials).
+Warcraft Logs character and raid dashboard, backed by an Express + TypeScript API that reads
+public data from the Warcraft Logs v2 GraphQL API using server-side client credentials.
 
 ## Setup
 
-1. Create a `.env` file in the project root:
+Create a `.env` file in the project root:
+
 ```
 WCL_CLIENT_ID=your_client_id
 WCL_CLIENT_SECRET=your_client_secret
@@ -14,13 +16,21 @@ PORT=3000
 Get your credentials at https://www.warcraftlogs.com/api/clients  
 (Use a confidential client. Redirect URI can be a dummy like `https://google.com`.)
 
-2. Install and run:
+Install dependencies and start the API and dashboard together:
 
 ```bash
 npm install
 npm run dev
 ```
-Server runs at http://localhost:3000.
+
+Open the dashboard at http://127.0.0.1:5173. The Vite development server proxies API requests
+to the backend at http://127.0.0.1:3000. Set `PORT` in `.env` to change the backend port.
+
+Create a production frontend bundle with:
+
+```bash
+npm run build
+```
 
 Run the route tests with:
 
