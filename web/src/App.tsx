@@ -7,9 +7,12 @@ import { DashboardShell } from './components/DashboardShell'
 import { Overview } from './components/Overview'
 import { WelcomeCard } from './components/WelcomeCard'
 import { classNameForId, viewLabel } from './formatters'
-import type { SearchForm, View } from './types'
+import type { SearchForm, Theme, View } from './types'
 
 function App() {
+  const [theme, setTheme] = useState<Theme>(() =>
+    localStorage.getItem('wcl-dashboard-theme') === 'dark' ? 'dark' : 'light'
+  )
   const [form, setForm] = useState<SearchForm>({ name: '', server: '', region: 'US' })
   const [character, setCharacter] = useState<Character | null>(null)
   const [reports, setReports] = useState<Report[]>([])
@@ -137,6 +140,12 @@ function App() {
   const recordedFights = recentBossFights.length
   const kills = recentBossFights.filter((fight) => fight.kill).length
 
+  function toggleTheme() {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    localStorage.setItem('wcl-dashboard-theme', nextTheme)
+    setTheme(nextTheme)
+  }
+
   return (
     <DashboardShell
       view={view}
@@ -147,6 +156,8 @@ function App() {
       loadingCharacter={loadingCharacter}
       raidCatalog={raidCatalog}
       raidError={raidError}
+      theme={theme}
+      onThemeToggle={toggleTheme}
     >
       <div className="page-content">
         <div className="page-heading">

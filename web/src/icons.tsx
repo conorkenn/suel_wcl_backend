@@ -29,3 +29,11 @@ export function SwordsIcon() {
 export function TrophyIcon() {
   return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 3h8v5a4 4 0 0 1-8 0V3ZM10 12v4m-3 1h6m-7-12H3v2a3 3 0 0 0 3 3m8-5h3v2a3 3 0 0 1-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
 }
+
+export function MoonIcon() {
+  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.7 12.8A7.1 7.1 0 0 1 7.2 3.3a7.3 7.3 0 1 0 9.5 9.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+}
+
+export function SunIcon() {
+  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.3" stroke="currentColor" strokeWidth="1.5" /><path d="M10 1.8v2.1m0 12.2v2.1M18.2 10h-2.1M3.9 10H1.8m14-5.8-1.5 1.5M5.7 14.3l-1.5 1.5m11.6 0-1.5-1.5M5.7 5.7 4.2 4.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+}
