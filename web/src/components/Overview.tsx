@@ -2,6 +2,7 @@ import type { Character, Report } from '../api'
 import { BrandIcon, CalendarIcon, SwordsIcon, TrophyIcon } from '../icons'
 import { dateLabel, fightDuration, reportUrl } from '../formatters'
 import { EmptyPanel, LoadingPanel } from './Feedback'
+import type { PullOption } from '../types'
 
 interface OverviewProps {
   character: Character
@@ -10,6 +11,7 @@ interface OverviewProps {
   recordedFights: number
   kills: number
   onCompare: (code: string, fightID: number) => void
+  onComparePull: (pull: PullOption) => void
   loading: boolean
 }
 
@@ -20,6 +22,7 @@ export function Overview({
   recordedFights,
   kills,
   onCompare,
+  onComparePull,
   loading,
 }: OverviewProps) {
   return (
@@ -55,7 +58,12 @@ export function Overview({
         ) : (
           <div className="report-list">
             {reports.map((report) => (
-              <ReportCard key={report.code} report={report} onCompare={onCompare} />
+              <ReportCard
+                key={report.code}
+                report={report}
+                onCompare={onCompare}
+                onComparePull={onComparePull}
+              />
             ))}
           </div>
         )}
@@ -86,7 +94,15 @@ function StatCard({
   )
 }
 
-function ReportCard({ report, onCompare }: { report: Report; onCompare: (code: string, fightID: number) => void }) {
+function ReportCard({
+  report,
+  onCompare,
+  onComparePull,
+}: {
+  report: Report
+  onCompare: (code: string, fightID: number) => void
+  onComparePull: (pull: PullOption) => void
+}) {
   const fights = report.fights
     .filter((fight) => fight.encounterID > 0)
     .sort((a, b) => a.startTime - b.startTime)
@@ -116,13 +132,30 @@ function ReportCard({ report, onCompare }: { report: Report; onCompare: (code: s
             >
               View log <span>↗</span>
             </a>
-            <button
-              className="text-action"
-              title="Compare this fight with top-ranked logs"
-              onClick={() => onCompare(report.code, fight.id)}
-            >
-              Compare <span>→</span>
-            </button>
+            <div className="fight-actions">
+              <button
+                className="text-action"
+                title="Compare this fight with top-ranked logs"
+                onClick={() => onCompare(report.code, fight.id)}
+              >
+                Top logs <span>→</span>
+              </button>
+              <button
+                className="text-action"
+                title="Compare this fight with one of your other pulls"
+                onClick={() => onComparePull({
+                  report: {
+                    code: report.code,
+                    title: report.title,
+                    startTime: report.startTime,
+                    endTime: report.endTime,
+                  },
+                  fight,
+                })}
+              >
+                My pulls <span>↔</span>
+              </button>
+            </div>
           </div>
         )) : <div className="no-fights">No boss encounters in this report.</div>}
       </div>

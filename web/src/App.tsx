@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { api, type Attempt, type Character, type Comparison, type RaidCatalog, type Report } from './api'
+import { api, type Attempt, type Character, type Comparison, type PersonalPullComparison, type RaidCatalog, type Report } from './api'
 import { AttemptsView } from './components/AttemptsView'
 import { ComparisonView } from './components/ComparisonView'
 import { Alert } from './components/Feedback'
 import { DashboardShell } from './components/DashboardShell'
 import { Overview } from './components/Overview'
+import { PullComparisonView } from './components/PullComparisonView'
 import { WelcomeCard } from './components/WelcomeCard'
 import { classNameForId, viewLabel } from './formatters'
-import type { SearchForm, Theme, View } from './types'
+import type { PullOption, SearchForm, Theme, View } from './types'
 
 function App() {
   const [theme, setTheme] = useState<Theme>(() =>
@@ -30,6 +31,11 @@ function App() {
   const [comparison, setComparison] = useState<Comparison | null>(null)
   const [comparisonError, setComparisonError] = useState('')
   const [loadingComparison, setLoadingComparison] = useState(false)
+  const [comparisonMode, setComparisonMode] = useState<'ranked' | 'personal'>('ranked')
+  const [personalPull, setPersonalPull] = useState<PullOption | null>(null)
+  const [personalComparison, setPersonalComparison] = useState<PersonalPullComparison | null>(null)
+  const [personalComparisonError, setPersonalComparisonError] = useState('')
+  const [loadingPersonalComparison, setLoadingPersonalComparison] = useState(false)
 
   useEffect(() => {
     api.latestRaids()
@@ -46,6 +52,34 @@ function App() {
     () => selectedRaid?.encounters.find((encounter) => String(encounter.id) === encounterID),
     [selectedRaid, encounterID]
   )
+  const pullOptions = useMemo<PullOption[]>(() => {
+    const reportPulls = reports.flatMap((report) =>
+      report.fights
+        .filter((fight) => fight.encounterID > 0)
+        .map((fight) => ({
+          report: {
+            code: report.code,
+            title: report.title,
+            startTime: report.startTime,
+            endTime: report.endTime,
+          },
+          fight,
+        }))
+    )
+    const attemptPulls = attempts.map((attempt) => ({
+      report: attempt.report,
+      fight: attempt.fight,
+    }))
+    const uniquePulls = new Map<string, PullOption>()
+    for (const pull of [...reportPulls, ...attemptPulls]) {
+      uniquePulls.set(`${pull.report.code}:${pull.fight.id}`, pull)
+    }
+    return [...uniquePulls.values()].sort(
+      (a, b) =>
+        b.report.startTime - a.report.startTime ||
+        b.fight.startTime - a.fight.startTime
+    )
+  }, [reports, attempts])
 
   async function searchCharacter(
     event?: FormEvent<HTMLFormElement>,
@@ -71,6 +105,10 @@ function App() {
     setView('overview')
     setComparison(null)
     setComparisonError('')
+    setComparisonMode('ranked')
+    setPersonalPull(null)
+    setPersonalComparison(null)
+    setPersonalComparisonError('')
 
     try {
       const [profile, recentReports] = await Promise.all([
@@ -120,6 +158,7 @@ function App() {
 
   async function compareFight(reportCode: string, fightID: number) {
     if (!character) return
+    setComparisonMode('ranked')
     setView('comparison')
     setLoadingComparison(true)
     setComparison(null)
@@ -130,6 +169,37 @@ function App() {
       setComparisonError(error instanceof Error ? error.message : 'Could not compare this fight.')
     } finally {
       setLoadingComparison(false)
+    }
+  }
+
+  function beginPersonalComparison(pull: PullOption) {
+    setPersonalPull(pull)
+    setPersonalComparison(null)
+    setPersonalComparisonError('')
+    setComparisonMode('personal')
+    setView('comparison')
+  }
+
+  async function comparePersonalPulls(reference: PullOption) {
+    if (!character || !personalPull) return
+    setLoadingPersonalComparison(true)
+    setPersonalComparison(null)
+    setPersonalComparisonError('')
+    try {
+      setPersonalComparison(await api.comparePulls(
+        personalPull.report.code,
+        personalPull.fight.id,
+        reference.report.code,
+        reference.fight.id,
+        character.name,
+        form.server
+      ))
+    } catch (error) {
+      setPersonalComparisonError(
+        error instanceof Error ? error.message : 'Could not compare these pulls.'
+      )
+    } finally {
+      setLoadingPersonalComparison(false)
     }
   }
 
@@ -183,15 +253,38 @@ function App() {
         {characterError && <Alert>{characterError}</Alert>}
 
         {view === 'comparison' ? (
-          <ComparisonView
-            comparison={comparison}
-            loading={loadingComparison}
-            error={comparisonError}
-            hasCharacter={Boolean(character)}
-            onBrowse={() => setView('overview')}
-            onAttempts={() => setView('attempts')}
-            onFindCharacter={() => document.querySelector<HTMLInputElement>('.search-form input')?.focus()}
-          />
+          comparisonMode === 'personal' && personalPull ? (
+            <PullComparisonView
+              key={`${personalPull.report.code}:${personalPull.fight.id}`}
+              current={personalPull}
+              references={pullOptions.filter((pull) =>
+                pull.fight.id !== personalPull.fight.id ||
+                pull.report.code !== personalPull.report.code
+              ).filter((pull) =>
+                pull.fight.encounterID === personalPull.fight.encounterID &&
+                pull.fight.difficulty === personalPull.fight.difficulty &&
+                (pull.report.startTime < personalPull.report.startTime ||
+                  (pull.report.code === personalPull.report.code &&
+                    pull.fight.startTime < personalPull.fight.startTime))
+              )}
+              comparison={personalComparison}
+              loading={loadingPersonalComparison}
+              error={personalComparisonError}
+              onCompare={comparePersonalPulls}
+              onTopLogs={() => void compareFight(personalPull.report.code, personalPull.fight.id)}
+              onBrowse={() => setView('overview')}
+            />
+          ) : (
+            <ComparisonView
+              comparison={comparison}
+              loading={loadingComparison}
+              error={comparisonError}
+              hasCharacter={Boolean(character)}
+              onBrowse={() => setView('overview')}
+              onAttempts={() => setView('attempts')}
+              onFindCharacter={() => document.querySelector<HTMLInputElement>('.search-form input')?.focus()}
+            />
+          )
         ) : !character ? (
           <WelcomeCard
             loading={loadingCharacter}
@@ -209,6 +302,7 @@ function App() {
             recordedFights={recordedFights}
             kills={kills}
             onCompare={compareFight}
+            onComparePull={beginPersonalComparison}
             loading={loadingCharacter}
           />
         ) : (
@@ -243,6 +337,7 @@ function App() {
             attemptsError={attemptsError}
             loading={loadingAttempts}
             onCompare={compareFight}
+            onComparePull={(pull) => beginPersonalComparison(pull)}
           />
         )}
 

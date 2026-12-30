@@ -399,6 +399,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .alert { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; padding: 11px 13px; border: 1px solid #f0d9d2; border-radius: 6px; color: #9c5749; background: #fff8f6; font-size: 11px; line-height: 1.5; }
 .alert > span { display: grid; width: 17px; height: 17px; flex: 0 0 auto; place-items: center; border-radius: 50%; color: #fff; background: #d08c7c; font: 700 10px var(--mono); }
 .welcome-card + .page-footer { margin-top: 22px; }
+.fight-actions, .attempt-actions { display: inline-flex; align-items: center; gap: 12px; }
+.pull-compare-picker { display: flex; flex-direction: column; align-items: center; padding: 27px 24px; border: 1px solid #e5ece4; border-radius: 9px; background: linear-gradient(145deg, #fff, #f8fbf6); text-align: center; }
+.pull-compare-picker .comparison-start-icon { flex: 0 0 auto; margin-bottom: 12px; }
+.pull-compare-picker > .eyebrow { margin-bottom: 7px; }
+.pull-compare-picker > h2 { margin: 0; font: 700 21px var(--display); letter-spacing: -.5px; }
+.pull-compare-picker > p { margin: 8px 0 0; color: #849087; font-size: 11px; line-height: 1.6; }
+.pull-compare-current { display: grid; width: min(100%, 560px); gap: 4px; margin-top: 18px; padding: 12px 14px; border: 1px solid #e4ebe2; border-radius: 6px; background: rgba(255,255,255,.7); text-align: left; }
+.pull-compare-current strong { color: #536158; font-size: 10px; }
+.pull-compare-current span, .pull-compare-current small, .pull-compare-current a { color: #87938a; font-size: 10px; }
+.pull-compare-current a { justify-self: start; color: #507b5b; text-decoration: none; }
+.pull-compare-select { display: grid; width: min(100%, 560px); grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 12px; margin-top: 15px; text-align: left; }
+.pull-compare-select label { grid-column: 1 / -1; color: #7f8a82; font-size: 10px; }
+.pull-compare-select select { width: 100%; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid #e4e9e4; border-radius: 5px; color: #4c594f; background: #fff; font-size: 11px; }
+.pull-compare-select .primary-button { height: 40px; white-space: nowrap; }
+.pull-compare-picker .empty-panel { width: min(100%, 560px); min-height: 105px; margin-top: 15px; }
+.pull-compare-picker .comparison-start-actions { margin-top: 14px; }
+.pull-compare-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 15px; }
+.pull-compare-fights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.pull-compare-fight { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 15px; border: 1px solid #e8ece8; border-radius: 7px; background: #fff; }
+.pull-compare-fight > div { display: grid; min-width: 0; gap: 4px; }
+.pull-compare-fight > div strong { overflow: hidden; color: #536158; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.pull-compare-fight > div small { color: #929d95; font-size: 9px; }
+.pull-compare-fight > a { color: #507b5b; font-size: 9px; text-decoration: none; white-space: nowrap; }
+.pull-compare-table { min-width: 730px; }
+.pull-compare-table td { font-size: 9px; }
+.pull-compare-table td:first-child { font-size: 10px; }
 
 @media (max-width: 1060px) {
   .sidebar { width: 210px; }
@@ -427,6 +453,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .welcome-card { min-height: 335px; padding: 35px 6%; }
   .welcome-art { position: absolute; right: -35px; width: 240px; opacity: .42; transform: scale(.78); }
   .welcome-copy { max-width: 460px; }
+  .fight-actions, .attempt-actions { gap: 7px; }
 }
 @media (max-width: 560px) {
   body { min-width: 320px; }
@@ -494,7 +521,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .encounter-form .primary-button { grid-column: 1 / -1; width: 100%; }
   .attempt-details { flex-wrap: wrap; gap: 7px 9px; padding: 10px; }
   .attempt-details > strong { flex-basis: calc(100% - 55px); }
-  .attempt-details .text-action { margin-left: auto; }
+  .attempt-actions { margin-left: auto; }
   .attempt-date { padding: 9px 10px; font-size: 9px; }
   .comparison-hero { align-items: flex-start; flex-direction: column; padding: 16px; }
   .comparison-hero h2 { font-size: 18px; }
@@ -510,6 +537,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .metric-foot { align-items: flex-start; flex-direction: column; gap: 3px; padding-top: 6px; font-size: 8px; }
   .metric-foot b { font-size: 9px; }
   .comparison-lower { grid-template-columns: 1fr; }
+  .pull-compare-summary { gap: 7px; }
+  .pull-compare-fights { grid-template-columns: 1fr; }
+  .pull-compare-fight { padding: 11px; }
+  .pull-compare-select { grid-template-columns: 1fr; }
+  .pull-compare-select label { grid-column: auto; }
+  .pull-compare-select .primary-button { width: 100%; }
   .ability-table th, .ability-table td { padding: 9px 8px; font-size: 9px; }
   .page-footer { margin-top: 28px; font-size: 8px; }
 }
@@ -705,3 +738,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: #30201d;
 }
 .app-shell[data-theme="dark"] .alert > span { background: #a85d4d; }
+.app-shell[data-theme="dark"] .pull-compare-picker {
+  border-color: #2d3b31;
+  background: linear-gradient(145deg, #1b251e, #202c22);
+}
+.app-shell[data-theme="dark"] .pull-compare-picker > p { color: #9aa99e; }
+.app-shell[data-theme="dark"] .pull-compare-current,
+.app-shell[data-theme="dark"] .pull-compare-fight {
+  border-color: #344137;
+  background: #1a241d;
+}
+.app-shell[data-theme="dark"] .pull-compare-current strong,
+.app-shell[data-theme="dark"] .pull-compare-fight > div strong { color: #dce6de; }
+.app-shell[data-theme="dark"] .pull-compare-current span,
+.app-shell[data-theme="dark"] .pull-compare-current small,
+.app-shell[data-theme="dark"] .pull-compare-fight > div small { color: #9aa99e; }
+.app-shell[data-theme="dark"] .pull-compare-current a,
+.app-shell[data-theme="dark"] .pull-compare-fight > a { color: #a8cba9; }
+.app-shell[data-theme="dark"] .pull-compare-select label { color: #a1afa5; }
+.app-shell[data-theme="dark"] .pull-compare-select select {
+  border-color: #364339;
+  color: #c7d2ca;
+  background: #202a23;
+}
+.app-shell[data-theme="dark"] .fight-actions .text-action,
+.app-shell[data-theme="dark"] .attempt-actions .text-action { color: #a8cba9; }

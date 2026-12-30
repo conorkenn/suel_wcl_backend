@@ -47,6 +47,7 @@ GET http://localhost:3000/api/character/recent-reports?name=sueldh&server=stormr
 GET http://localhost:3000/api/character/encounter-attempts?name=sueldh&server=stormrage&region=US&encounterID=3492&difficulty=5
 GET http://localhost:3000/api/character/attempt-details?reportCode=REPORT_CODE&fightID=12&characterName=sueldh&server=stormrage
 GET http://localhost:3000/api/character/attempt-comparison?reportCode=REPORT_CODE&fightID=12&characterName=sueldh&server=stormrage
+GET http://localhost:3000/api/character/pull-comparison?reportCode=CURRENT_REPORT&fightID=12&referenceReportCode=EARLIER_REPORT&referenceFightID=8&characterName=sueldh&server=stormrage
 GET http://localhost:3000/api/expansions
 GET http://localhost:3000/api/expansions/latest/zones
 GET http://localhost:3000/api/expansions/latest/raids
@@ -97,3 +98,8 @@ entries expose IDs and ranks; `name` is null when no talent name is included in 
 Talent alternatives are compared by node ID so a different choice in the same node is not
 incorrectly reported as an entirely missing talent; `playerSelected[].benchmark` includes
 both the exact talent pick rate and the node pick rate.
+
+Use `/api/character/pull-comparison` to compare two of the character's own fights. Provide
+`reportCode`, `fightID`, `referenceReportCode`, `referenceFightID`, `characterName`, and
+`server`. Both fights must be for the same encounter and difficulty. The response includes
+duration-normalized damage, damage taken, casts, and per-ability changes.

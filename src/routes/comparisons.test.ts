@@ -544,3 +544,151 @@ test('attempt comparison validates required identity before querying Warcraft Lo
 
   assert.equal(mock.calls.length, 0)
 })
+
+test('personal pull comparison compares duration-normalized metrics and abilities', async () => {
+  const mock = createMockQuery([
+    {
+      reportData: {
+        current: {
+          code: 'CurrentLog',
+          title: 'Tonight',
+          fights: [{
+            id: 12,
+            name: "Ula'tek",
+            startTime: 0,
+            endTime: 100_000,
+            encounterID: 3492,
+            difficulty: 4,
+            kill: true,
+            fightPercentage: 0,
+          }],
+          playerDetails: playerDetails('Sueldh', 100),
+        },
+        reference: {
+          code: 'EarlierLog',
+          title: 'Last week',
+          fights: [{
+            id: 5,
+            name: "Ula'tek",
+            startTime: 0,
+            endTime: 200_000,
+            encounterID: 3492,
+            difficulty: 4,
+            kill: false,
+            fightPercentage: 20,
+          }],
+          playerDetails: playerDetails('Sueldh', 55),
+        },
+      },
+    },
+    {
+      reportData: {
+        log0: {
+          damageDone: { data: { entries: [{ guid: 1, name: 'Chaos Strike', total: 1_000_000 }] } },
+          damageTaken: { data: { entries: [{ guid: 2, name: 'Boss Strike', total: 100_000 }] } },
+          casts: { data: { entries: [{ guid: 1, name: 'Chaos Strike', uses: 100 }] } },
+        },
+        log1: {
+          damageDone: { data: { entries: [{ guid: 1, name: 'Chaos Strike', total: 1_000_000 }] } },
+          damageTaken: { data: { entries: [{ guid: 2, name: 'Boss Strike', total: 400_000 }] } },
+          casts: { data: { entries: [{ guid: 1, name: 'Chaos Strike', uses: 100 }] } },
+        },
+      },
+    },
+  ])
+
+  await withRouter(createComparisonsRouter(mock.query), async (baseUrl) => {
+    const response = await fetch(
+      `${baseUrl}/api/character/pull-comparison?reportCode=CurrentLog&fightID=12&referenceReportCode=EarlierLog&referenceFightID=5&characterName=Sueldh&server=Stormrage`
+    )
+    assert.equal(response.status, 200)
+    const body = await response.json()
+    assert.equal(body.current.report.title, 'Tonight')
+    assert.equal(body.current.player.spec, 'Havoc')
+    assert.equal(body.current.summary.damageDone.perSecond, 10_000)
+    assert.equal(body.reference.summary.damageDone.perSecond, 5_000)
+    assert.equal(body.delta.damagePerSecond, 5_000)
+    assert.equal(body.delta.damageTakenPerSecond, -1_000)
+    assert.equal(body.delta.castsPerMinute, 30)
+    assert.deepEqual(body.abilities[0], {
+      id: '1',
+      name: 'Chaos Strike',
+      current: {
+        damagePerSecond: 10_000,
+        damageTakenPerSecond: 0,
+        castsPerMinute: 60,
+        damageSharePercent: 100,
+      },
+      reference: {
+        damagePerSecond: 5_000,
+        damageTakenPerSecond: 0,
+        castsPerMinute: 30,
+        damageSharePercent: 100,
+      },
+      delta: {
+        damagePerSecond: 5_000,
+        damageTakenPerSecond: 0,
+        castsPerMinute: 30,
+        damageSharePercentagePoints: 0,
+      },
+    })
+  })
+
+  assert.equal(mock.calls.length, 2)
+  assert.deepEqual(mock.calls[0].variables, {
+    currentCode: 'CurrentLog',
+    currentFight: 12,
+    referenceCode: 'EarlierLog',
+    referenceFight: 5,
+  })
+  assert.match(mock.calls[1].query, /sourceID: \$actor1/)
+})
+
+test('personal pull comparison rejects pulls from different difficulties', async () => {
+  const mock = createMockQuery([{
+    reportData: {
+      current: {
+        code: 'CurrentLog',
+        title: 'Tonight',
+        fights: [{
+          id: 12,
+          name: "Ula'tek",
+          startTime: 0,
+          endTime: 100_000,
+          encounterID: 3492,
+          difficulty: 4,
+          kill: true,
+          fightPercentage: 0,
+        }],
+        playerDetails: playerDetails('Sueldh', 100),
+      },
+      reference: {
+        code: 'EarlierLog',
+        title: 'Last week',
+        fights: [{
+          id: 5,
+          name: "Ula'tek",
+          startTime: 0,
+          endTime: 100_000,
+          encounterID: 3492,
+          difficulty: 5,
+          kill: true,
+          fightPercentage: 0,
+        }],
+        playerDetails: playerDetails('Sueldh', 55),
+      },
+    },
+  }])
+
+  await withRouter(createComparisonsRouter(mock.query), async (baseUrl) => {
+    const response = await fetch(
+      `${baseUrl}/api/character/pull-comparison?reportCode=CurrentLog&fightID=12&referenceReportCode=EarlierLog&referenceFightID=5&characterName=Sueldh&server=Stormrage`
+    )
+    assert.equal(response.status, 422)
+    assert.deepEqual(await response.json(), {
+      error: 'Pulls must be from the same boss and difficulty',
+    })
+  })
+
+  assert.equal(mock.calls.length, 1)
+})

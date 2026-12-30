@@ -423,6 +423,318 @@ function buildBatchTableQuery(logs: ComparisonLog[]) {
 export function createComparisonsRouter(queryWcl: WclQuery = wclQuery) {
   const router = Router()
 
+  router.get('/character/pull-comparison', async (req: Request, res: Response) => {
+    const {
+      reportCode,
+      fightID,
+      referenceReportCode,
+      referenceFightID,
+      characterName,
+      server,
+    } = req.query
+
+    if (typeof reportCode !== 'string' || !reportCode.trim()) {
+      return res.status(400).json({ error: 'reportCode query param required' })
+    }
+    if (typeof referenceReportCode !== 'string' || !referenceReportCode.trim()) {
+      return res.status(400).json({ error: 'referenceReportCode query param required' })
+    }
+    if (typeof characterName !== 'string' || !characterName.trim()) {
+      return res.status(400).json({ error: 'characterName query param required' })
+    }
+    if (typeof server !== 'string' || !server.trim()) {
+      return res.status(400).json({ error: 'server query param required' })
+    }
+
+    const parsedFightID = parsePositiveInteger(fightID)
+    if (!parsedFightID) {
+      return res.status(400).json({ error: 'fightID must be a positive integer' })
+    }
+    const parsedReferenceFightID = parsePositiveInteger(referenceFightID)
+    if (!parsedReferenceFightID) {
+      return res.status(400).json({ error: 'referenceFightID must be a positive integer' })
+    }
+    if (reportCode.trim() === referenceReportCode.trim() && parsedFightID === parsedReferenceFightID) {
+      return res.status(400).json({ error: 'Choose two different fights to compare' })
+    }
+
+    try {
+      interface PullReport {
+        code: string
+        title: string
+        fights: Array<{
+          id: number
+          name: string
+          startTime: number
+          endTime: number
+          encounterID: number
+          difficulty: number
+          kill: boolean
+          fightPercentage: number
+        }>
+        playerDetails: unknown
+      }
+
+      const details = await queryWcl<{
+        reportData: {
+          current: PullReport | null
+          reference: PullReport | null
+        }
+      }>(
+        `
+        query PersonalPullComparisonDetails(
+          $currentCode: String!
+          $currentFight: Int!
+          $referenceCode: String!
+          $referenceFight: Int!
+        ) {
+          reportData {
+            current: report(code: $currentCode) {
+              code
+              title
+              fights(fightIDs: [$currentFight]) {
+                id
+                name
+                startTime
+                endTime
+                encounterID
+                difficulty
+                kill
+                fightPercentage
+              }
+              playerDetails(fightIDs: [$currentFight], includeCombatantInfo: true)
+            }
+            reference: report(code: $referenceCode) {
+              code
+              title
+              fights(fightIDs: [$referenceFight]) {
+                id
+                name
+                startTime
+                endTime
+                encounterID
+                difficulty
+                kill
+                fightPercentage
+              }
+              playerDetails(fightIDs: [$referenceFight], includeCombatantInfo: true)
+            }
+          }
+        }
+      `,
+        {
+          currentCode: reportCode.trim(),
+          currentFight: parsedFightID,
+          referenceCode: referenceReportCode.trim(),
+          referenceFight: parsedReferenceFightID,
+        }
+      )
+
+      const currentReport = details.reportData.current
+      const referenceReport = details.reportData.reference
+      if (!currentReport || !referenceReport) {
+        return res.status(404).json({ error: 'One or both reports were not found' })
+      }
+
+      const currentFight = currentReport.fights[0]
+      const referenceFight = referenceReport.fights[0]
+      if (!currentFight || !referenceFight) {
+        return res.status(404).json({ error: 'One or both fights were not found in their reports' })
+      }
+      if (
+        currentFight.encounterID <= 0 ||
+        currentFight.encounterID !== referenceFight.encounterID ||
+        currentFight.difficulty !== referenceFight.difficulty
+      ) {
+        return res.status(422).json({
+          error: 'Pulls must be from the same boss and difficulty',
+        })
+      }
+
+      const player = findPlayerDetails(currentReport.playerDetails, characterName.trim(), server.trim())
+      const referencePlayer = findPlayerDetails(
+        referenceReport.playerDetails,
+        characterName.trim(),
+        server.trim()
+      )
+      if (!player || !referencePlayer) {
+        return res.status(404).json({ error: 'Character not found in one or both fights' })
+      }
+      if (!player.id || !referencePlayer.id) {
+        return res.status(422).json({ error: 'Character actor ID is missing from one or both fights' })
+      }
+
+      const currentDurationMs = currentFight.endTime - currentFight.startTime
+      const referenceDurationMs = referenceFight.endTime - referenceFight.startTime
+      if (currentDurationMs <= 0 || referenceDurationMs <= 0) {
+        return res.status(422).json({ error: 'One or both fights have an invalid duration' })
+      }
+
+      const logs: ComparisonLog[] = [
+        {
+          name: player.name ?? characterName.trim(),
+          server: player.server ?? server.trim(),
+          reportCode: currentReport.code,
+          fightID: currentFight.id,
+          actorID: player.id,
+          durationMs: currentDurationMs,
+        },
+        {
+          name: referencePlayer.name ?? characterName.trim(),
+          server: referencePlayer.server ?? server.trim(),
+          reportCode: referenceReport.code,
+          fightID: referenceFight.id,
+          actorID: referencePlayer.id,
+          durationMs: referenceDurationMs,
+        },
+      ]
+      const tableQuery = buildBatchTableQuery(logs)
+      const tableData = await queryWcl<{ reportData: Record<string, unknown> }>(
+        tableQuery.query,
+        tableQuery.variables
+      )
+
+      const metrics = logs.map((log, index): LogMetrics => {
+        const response = tableData.reportData[`log${index}`]
+        if (!isRecord(response)) {
+          throw new Error(`Warcraft Logs returned no tables for ${log.reportCode}`)
+        }
+
+        return {
+          damageDone: getAbilityRows(response.damageDone, 'damageDone'),
+          damageTaken: getAbilityRows(response.damageTaken, 'damageTaken'),
+          casts: getAbilityRows(response.casts, 'casts'),
+          durationMs: log.durationMs,
+        }
+      })
+      const [currentMetrics, referenceMetrics] = metrics
+
+      const totalRate = (metric: AbilityMetric, data: LogMetrics) =>
+        rateFor(metric, sum(data[metric].values()), data.durationMs)
+      const currentSummary = {
+        damageDone: {
+          total: sum(currentMetrics.damageDone.values()),
+          perSecond: totalRate('damageDone', currentMetrics),
+        },
+        damageTaken: {
+          total: sum(currentMetrics.damageTaken.values()),
+          perSecond: totalRate('damageTaken', currentMetrics),
+        },
+        casts: {
+          total: sum(currentMetrics.casts.values()),
+          perMinute: totalRate('casts', currentMetrics),
+        },
+      }
+      const referenceSummary = {
+        damageDone: {
+          total: sum(referenceMetrics.damageDone.values()),
+          perSecond: totalRate('damageDone', referenceMetrics),
+        },
+        damageTaken: {
+          total: sum(referenceMetrics.damageTaken.values()),
+          perSecond: totalRate('damageTaken', referenceMetrics),
+        },
+        casts: {
+          total: sum(referenceMetrics.casts.values()),
+          perMinute: totalRate('casts', referenceMetrics),
+        },
+      }
+
+      const abilityIDs = new Set([
+        ...currentMetrics.damageDone.keys(),
+        ...currentMetrics.damageTaken.keys(),
+        ...currentMetrics.casts.keys(),
+        ...referenceMetrics.damageDone.keys(),
+        ...referenceMetrics.damageTaken.keys(),
+        ...referenceMetrics.casts.keys(),
+      ])
+      const abilities = [...abilityIDs].map((id) => {
+        const currentDamage = currentMetrics.damageDone.get(id)?.value ?? 0
+        const referenceDamage = referenceMetrics.damageDone.get(id)?.value ?? 0
+        const currentCasts = currentMetrics.casts.get(id)?.value ?? 0
+        const referenceCasts = referenceMetrics.casts.get(id)?.value ?? 0
+        const currentDamageTotal = currentSummary.damageDone.total
+        const referenceDamageTotal = referenceSummary.damageDone.total
+        const name =
+          currentMetrics.damageDone.get(id)?.name ??
+          currentMetrics.damageTaken.get(id)?.name ??
+          currentMetrics.casts.get(id)?.name ??
+          referenceMetrics.damageDone.get(id)?.name ??
+          referenceMetrics.damageTaken.get(id)?.name ??
+          referenceMetrics.casts.get(id)?.name ??
+          id
+        const current = {
+          damagePerSecond: rateFor('damageDone', currentDamage, currentDurationMs),
+          damageTakenPerSecond: rateFor(
+            'damageTaken',
+            currentMetrics.damageTaken.get(id)?.value ?? 0,
+            currentDurationMs
+          ),
+          castsPerMinute: rateFor('casts', currentCasts, currentDurationMs),
+          damageSharePercent: currentDamageTotal > 0 ? (currentDamage / currentDamageTotal) * 100 : 0,
+        }
+        const reference = {
+          damagePerSecond: rateFor('damageDone', referenceDamage, referenceDurationMs),
+          damageTakenPerSecond: rateFor(
+            'damageTaken',
+            referenceMetrics.damageTaken.get(id)?.value ?? 0,
+            referenceDurationMs
+          ),
+          castsPerMinute: rateFor('casts', referenceCasts, referenceDurationMs),
+          damageSharePercent:
+            referenceDamageTotal > 0 ? (referenceDamage / referenceDamageTotal) * 100 : 0,
+        }
+        return {
+          id,
+          name,
+          current,
+          reference,
+          delta: {
+            damagePerSecond: current.damagePerSecond - reference.damagePerSecond,
+            damageTakenPerSecond:
+              current.damageTakenPerSecond - reference.damageTakenPerSecond,
+            castsPerMinute: current.castsPerMinute - reference.castsPerMinute,
+            damageSharePercentagePoints:
+              current.damageSharePercent - reference.damageSharePercent,
+          },
+        }
+      }).sort((a, b) => b.delta.damagePerSecond - a.delta.damagePerSecond)
+
+      res.json({
+        current: {
+          report: { code: currentReport.code, title: currentReport.title },
+          fight: { ...currentFight, durationMs: currentDurationMs },
+          player: {
+            name: player.name,
+            class: player.type,
+            spec: player.specs?.length
+              ? [...player.specs].sort((a, b) => b.count - a.count)[0].spec
+              : null,
+            server: player.server,
+          },
+          summary: currentSummary,
+        },
+        reference: {
+          report: { code: referenceReport.code, title: referenceReport.title },
+          fight: { ...referenceFight, durationMs: referenceDurationMs },
+          summary: referenceSummary,
+        },
+        delta: {
+          damagePerSecond:
+            currentSummary.damageDone.perSecond - referenceSummary.damageDone.perSecond,
+          damageTakenPerSecond:
+            currentSummary.damageTaken.perSecond - referenceSummary.damageTaken.perSecond,
+          castsPerMinute: currentSummary.casts.perMinute - referenceSummary.casts.perMinute,
+        },
+        abilities,
+      })
+    } catch (err) {
+      console.error(err)
+      const message = err instanceof Error ? err.message : 'Unknown error'
+      res.status(500).json({ error: message })
+    }
+  })
+
   router.get('/character/attempt-comparison', async (req: Request, res: Response) => {
     const { reportCode, fightID, characterName, server } = req.query
 

@@ -109,6 +109,55 @@ export interface Comparison {
   }
 }
 
+export interface PersonalPullComparison {
+  current: {
+    report: { code: string; title: string }
+    fight: Fight & { durationMs: number }
+    player: { name: string; class: string | undefined; spec: string | null; server: string | undefined }
+    summary: {
+      damageDone: { total: number; perSecond: number }
+      damageTaken: { total: number; perSecond: number }
+      casts: { total: number; perMinute: number }
+    }
+  }
+  reference: {
+    report: { code: string; title: string }
+    fight: Fight & { durationMs: number }
+    summary: {
+      damageDone: { total: number; perSecond: number }
+      damageTaken: { total: number; perSecond: number }
+      casts: { total: number; perMinute: number }
+    }
+  }
+  delta: {
+    damagePerSecond: number
+    damageTakenPerSecond: number
+    castsPerMinute: number
+  }
+  abilities: {
+    id: string
+    name: string
+    current: {
+      damagePerSecond: number
+      damageTakenPerSecond: number
+      castsPerMinute: number
+      damageSharePercent: number
+    }
+    reference: {
+      damagePerSecond: number
+      damageTakenPerSecond: number
+      castsPerMinute: number
+      damageSharePercent: number
+    }
+    delta: {
+      damagePerSecond: number
+      damageTakenPerSecond: number
+      castsPerMinute: number
+      damageSharePercentagePoints: number
+    }
+  }[]
+}
+
 async function request<T>(url: string): Promise<T> {
   const response = await fetch(url)
   const result: unknown = await response.json()
@@ -172,6 +221,25 @@ export const api = {
       `/api/character/attempt-comparison?${queryString({
         reportCode,
         fightID,
+        characterName,
+        server,
+      })}`
+    )
+  },
+  comparePulls(
+    reportCode: string,
+    fightID: number,
+    referenceReportCode: string,
+    referenceFightID: number,
+    characterName: string,
+    server: string
+  ) {
+    return request<PersonalPullComparison>(
+      `/api/character/pull-comparison?${queryString({
+        reportCode,
+        fightID,
+        referenceReportCode,
+        referenceFightID,
         characterName,
         server,
       })}`

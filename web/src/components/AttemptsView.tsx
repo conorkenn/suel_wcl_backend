@@ -3,6 +3,7 @@ import type { Attempt, Character, Raid, RaidCatalog } from '../api'
 import { SearchIcon, TargetIcon } from '../icons'
 import { dateLabel, fightDuration, reportUrl } from '../formatters'
 import { Alert, EmptyPanel, LoadingPanel } from './Feedback'
+import type { PullOption } from '../types'
 
 interface AttemptsViewProps {
   character: Character
@@ -21,6 +22,7 @@ interface AttemptsViewProps {
   attemptsError: string
   loading: boolean
   onCompare: (code: string, fightID: number) => void
+  onComparePull: (pull: PullOption) => void
 }
 
 export function AttemptsView({
@@ -40,6 +42,7 @@ export function AttemptsView({
   attemptsError,
   loading,
   onCompare,
+  onComparePull,
 }: AttemptsViewProps) {
   return (
     <>
@@ -87,7 +90,10 @@ export function AttemptsView({
                   <strong>{attempt.fight.name}</strong>
                   <span className="fight-duration">{fightDuration(attempt.fight)}</span>
                   {typeof attempt.fight.fightPercentage === 'number' && <span className="fight-progress">{attempt.fight.fightPercentage.toFixed(1)}% remaining</span>}
-                  <button className="text-action" onClick={() => onCompare(attempt.report.code, attempt.fight.id)}>Analyze pull <span>→</span></button>
+                  <div className="attempt-actions">
+                    <button className="text-action" onClick={() => onCompare(attempt.report.code, attempt.fight.id)}>Top logs <span>→</span></button>
+                    <button className="text-action" onClick={() => onComparePull(attempt)}>My pulls <span>↔</span></button>
+                  </div>
                 </div>
               </article>
             ))}
