@@ -272,6 +272,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 13px; }
 .section-heading .eyebrow { margin-bottom: 5px; }
 .section-heading h2 { margin: 0; font: 700 17px var(--display); letter-spacing: -.45px; }
+.activity-filters { display: flex; align-items: center; gap: 9px; }
+.boss-filter { display: inline-flex; align-items: center; gap: 7px; color: #7f8a82; font-size: 10px; }
+.boss-filter select { max-width: 190px; height: 30px; padding: 0 25px 0 8px; border: 1px solid #e5eae5; border-radius: 5px; color: #4c594f; background: #fff; font-size: 10px; }
 .section-count, .tiny-count { padding: 5px 7px; border: 1px solid #e5eae5; border-radius: 4px; color: #849088; font: 9px var(--mono); letter-spacing: .3px; }
 .report-list { display: grid; gap: 10px; }
 .report-card, .attempt-card { overflow: hidden; border: 1px solid #e8ece8; border-radius: 8px; background: #fff; }
@@ -503,6 +506,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .section-block { margin-top: 24px; }
   .section-heading h2 { font-size: 16px; }
   .section-count { padding: 4px 5px; font-size: 8px; }
+  .activity-filters { gap: 5px; }
+  .boss-filter { gap: 4px; font-size: 8px; }
+  .boss-filter select { max-width: 130px; height: 28px; padding-right: 20px; font-size: 9px; }
   .report-head { gap: 8px; padding: 10px; }
   .report-date-mark { width: 30px; height: 30px; }
   .report-title h3 { font-size: 10px; }
@@ -732,6 +738,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .app-shell[data-theme="dark"] .page-footer { border-color: #2b382f; color: #829087; }
 .app-shell[data-theme="dark"] .page-footer span:last-child { color: #a7b5aa; }
 .app-shell[data-theme="dark"] .page-footer span span { color: #8fc997; }
+.app-shell[data-theme="dark"] .boss-filter { color: #a1afa5; }
+.app-shell[data-theme="dark"] .boss-filter select {
+  border-color: #364339;
+  color: #c7d2ca;
+  background: #202a23;
+}
 .app-shell[data-theme="dark"] .alert {
   border-color: #5a3932;
   color: #e2a294;

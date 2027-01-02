@@ -1,4 +1,5 @@
-import type { Character, Report } from '../api'
+import { useMemo, useState } from 'react'
+import type { Character, Fight, Report } from '../api'
 import { BrandIcon, CalendarIcon, SwordsIcon, TrophyIcon } from '../icons'
 import { dateLabel, fightDuration, reportUrl } from '../formatters'
 import { EmptyPanel, LoadingPanel } from './Feedback'
@@ -25,6 +26,31 @@ export function Overview({
   onComparePull,
   loading,
 }: OverviewProps) {
+  const [selectedBossID, setSelectedBossID] = useState('')
+  const bosses = useMemo(() => {
+    const uniqueBosses = new Map<number, string>()
+    for (const report of reports) {
+      for (const fight of report.fights) {
+        if (fight.encounterID > 0) uniqueBosses.set(fight.encounterID, fight.name)
+      }
+    }
+    return [...uniqueBosses.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [reports])
+  const filteredReports = useMemo(
+    () => reports.flatMap((report) => {
+      const fights = report.fights
+        .filter((fight) =>
+          fight.encounterID > 0 &&
+          (!selectedBossID || String(fight.encounterID) === selectedBossID)
+        )
+        .sort((a, b) => a.startTime - b.startTime)
+      return fights.length ? [{ report, fights }] : []
+    }),
+    [reports, selectedBossID]
+  )
+  const selectedBossName = bosses.find(([id]) => String(id) === selectedBossID)?.[1]
+  const filteredFightCount = filteredReports.reduce((total, item) => total + item.fights.length, 0)
+
   return (
     <>
       <section className="profile-card">
@@ -51,16 +77,41 @@ export function Overview({
       <section className="section-block">
         <div className="section-heading">
           <div><div className="eyebrow">RECENT ACTIVITY</div><h2>Raid nights</h2></div>
-          <span className="section-count">{reports.length} REPORTS</span>
+          <div className="activity-filters">
+            {bosses.length > 0 && (
+              <label className="boss-filter">
+                <span>Boss</span>
+                <select
+                  aria-label="Filter recent raid nights by boss"
+                  value={selectedBossID}
+                  onChange={(event) => setSelectedBossID(event.target.value)}
+                >
+                  <option value="">All bosses</option>
+                  {bosses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            )}
+            <span className="section-count">
+              {selectedBossID
+                ? `${filteredFightCount} ${filteredFightCount === 1 ? 'FIGHT' : 'FIGHTS'}`
+                : `${reports.length} REPORTS`}
+            </span>
+          </div>
         </div>
         {loading ? <LoadingPanel label="Loading recent reports…" /> : reports.length === 0 ? (
           <EmptyPanel title="No recent reports found" detail="This character may not have recent public Warcraft Logs reports." />
+        ) : filteredReports.length === 0 ? (
+          <EmptyPanel
+            title={`No recent pulls for ${selectedBossName ?? 'this boss'}`}
+            detail="Try another boss or choose All bosses to see the recent raid history."
+          />
         ) : (
           <div className="report-list">
-            {reports.map((report) => (
+            {filteredReports.map(({ report, fights }) => (
               <ReportCard
                 key={report.code}
                 report={report}
+                fights={fights}
                 onCompare={onCompare}
                 onComparePull={onComparePull}
               />
@@ -96,16 +147,15 @@ function StatCard({
 
 function ReportCard({
   report,
+  fights,
   onCompare,
   onComparePull,
 }: {
   report: Report
+  fights: Fight[]
   onCompare: (code: string, fightID: number) => void
   onComparePull: (pull: PullOption) => void
 }) {
-  const fights = report.fights
-    .filter((fight) => fight.encounterID > 0)
-    .sort((a, b) => a.startTime - b.startTime)
   return (
     <article className="report-card">
       <div className="report-head">
